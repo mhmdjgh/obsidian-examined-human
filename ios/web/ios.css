@@ -3,9 +3,14 @@
    WebView natively and never loads this file. */
 html.is-ios{-webkit-text-size-adjust:100%}
 html.is-ios #shell>header{padding-top:calc(6px + env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
-/* The welcome screen has no app bar: the page steps below the status bar, which keeps a dark band so its
-   white text stays readable in the light theme too. */
-html.is-ios #shell:has(>header:empty){padding-top:env(safe-area-inset-top);background:linear-gradient(var(--chrome) env(safe-area-inset-top),var(--paper) env(safe-area-inset-top))}
+/* The welcome screen has no app bar: its empty header stays as a dark band under the status bar, which keeps
+   the status bar's white text readable in the light theme too. (Styling the shell through
+   :has(>header:empty) left the band in place after the header filled, doubling it on the first screen.) */
+html.is-ios #shell>header:empty{display:block!important;height:env(safe-area-inset-top);padding:0}
+/* iOS draws date fields as pop-up buttons with a minimum width of their own, wider than a narrow column. As
+   plain fields they fit like the other inputs; a tap still opens the date picker. */
+html.is-ios input[type=date]{-webkit-appearance:none;appearance:none}
+html.is-ios input[type=date]::-webkit-date-and-time-value{text-align:left}
 html.is-ios #shell>main{padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 html.is-ios .sheet{max-height:calc(94vh - env(safe-area-inset-top));padding-bottom:calc(26px + env(safe-area-inset-bottom))}
 html.is-ios #toast{bottom:calc(85px + env(safe-area-inset-bottom))}

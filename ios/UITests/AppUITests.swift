@@ -50,6 +50,21 @@ final class AppUITests: XCTestCase {
         tap(NSPredicate(format: "label == %@", label), timeout: timeout)
     }
 
+    private func contains(_ text: String) -> NSPredicate {
+        NSPredicate(format: "label CONTAINS %@", text)
+    }
+
+    /// Waits for a screen's own content before its screenshot: on a slow simulator a screen can take seconds.
+    private func waitFor(_ predicate: NSPredicate, timeout: TimeInterval = 30) {
+        _ = control(predicate).waitForExistence(timeout: timeout)
+    }
+
+    /// Waits until a page element is gone, such as the sidebar after a tap on one of its entries.
+    private func waitUntilGone(_ label: String, timeout: TimeInterval = 30) {
+        let element = control(label), deadline = Date().addingTimeInterval(timeout)
+        while element.exists && Date() < deadline { usleep(500_000) }
+    }
+
     /// Opens the sidebar and taps one of its entries.
     @discardableResult
     private func openFromSidebar(_ label: String) -> Bool {
@@ -69,14 +84,22 @@ final class AppUITests: XCTestCase {
         shot("daily")
 
         if tap("Open EH sidebar") {
+            waitFor(NSPredicate(format: "label == %@", "All dashboards"))
             sleep(1)
             shot("sidebar")
             if tap("Practice", timeout: 5) {
-                sleep(2)
+                // The coach's portrait is labelled "Ask <coach> for another thought".
+                waitFor(contains("for another thought"))
+                sleep(3)
                 shot("practice")
+                // The coach types its line; a second look shows where it got to.
+                sleep(6)
+                shot("practice-later")
             }
         }
         if openFromSidebar("Settings") {
+            waitUntilGone("All dashboards")
+            waitFor(NSPredicate(format: "label == %@", "Save preferences"))
             sleep(1)
             shot("settings")
             // Day and valuation, with the Birthday field, is further down the page.
@@ -90,16 +113,20 @@ final class AppUITests: XCTestCase {
             shot("settings-birthday")
         }
         if openFromSidebar("All dashboards") {
+            waitUntilGone("All dashboards")
+            waitFor(NSPredicate(format: "label BEGINSWITH %@", "Engagements"))
             sleep(1)
             shot("dashboards")
             if tap(NSPredicate(format: "label BEGINSWITH %@", "Engagements"), timeout: 5) {
-                sleep(3)
+                waitFor(contains("Engagement hierarchy"))
+                sleep(2)
                 shot("engagements")
             }
         }
         // The coach's button is on every screen but Practice.
         if tap(NSPredicate(format: "label BEGINSWITH %@", "A thought from"), timeout: 5) {
-            sleep(2)
+            waitFor(NSPredicate(format: "label == %@", "Another thought"), timeout: 20)
+            sleep(3)
             shot("coach")
         }
         XCTAssertEqual(app.state, .runningForeground)
