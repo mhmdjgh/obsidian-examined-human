@@ -22,7 +22,7 @@ Read `docs/ARCHITECTURE.md` before structural changes. It is the durable design 
 - Financial Dashboard includes unresolved legacy rows in currency-separated flow totals but excludes them from engagement analysis; period net flow is not an account balance. Native Nutrition shows neutral recorded observations; historical nutrition strategy fields remain readable through SQL. Exercise totals use canonical exercise sessions plus canonical sessions with structured exercise rows.
 - Treat whole-file sql.js loading as a long-horizon constraint: avoid unbounded history or large embedded content and preserve date indexes.
 - Every visible Refresh action must rebuild the database source boundary and refresh all open EH views while preserving outer and nested scroll positions. Keep the shared low-cost file/WAL fingerprint poll and an unconditional authoritative source check every ten minutes for external writers that emit no usable vault event. Compare content signatures and combine overlapping checks; unchanged background checks must be invisible. Background database/note changes show a per-view update notice without rebuilding the screen until the user refreshes. Never read or overwrite main-file bytes while a nonempty SQLite WAL contains uncheckpointed frames.
-- The coach agent (`src/agent/`, Android and Obsidian) writes only working-draft rows and metrics through `LoggerService` with the draft checksum guard. Validation, imports, removals and catalog changes stay the person's explicit action (removals and catalog changes only from a tapped card). API keys never enter the vault, `data.json`, Sync, the database or Android page code. See `docs/COACH-AGENT.md`.
+- The coach agent (`src/agent/`, Android, iOS and Obsidian) writes only working-draft rows and metrics through `LoggerService` with the draft checksum guard. Validation, imports, removals and catalog changes stay the person's explicit action (removals and catalog changes only from a tapped card). API keys never enter the vault, `data.json`, Sync, the database or the phone apps' page code. See `docs/COACH-AGENT.md`.
 - Keep `chor` distinct from `chore`: render it gray and tell the user to correct the source data.
 - Build artifacts are `main.js`, `manifest.json`, and `styles.css`.
 - Keep SQL and row mapping out of the view. Keep formatting and color policy centralized in `events.ts`.
@@ -42,6 +42,7 @@ Read `docs/ARCHITECTURE.md` before structural changes. It is the durable design 
 - `src/sidebar/`, `src/reports/`, `src/analytics/`, `src/heatmap/`, `src/refresh/`: shared navigation, embedded reports, rendering and refresh boundaries.
 - `src/settings.ts`: database path and session colors.
 - `src/agent/`: the shared coach agent (tools, loop, providers, prompt); `src/coach/`: its Obsidian host, transport, key store, panel and settings section.
+- `android/`: the standalone Android app; `android/web/` is the mobile page both phone apps run. `ios/`: the iPhone app (Swift host, widgets, share extension; see `ios/README.md`). Keep the phone apps' host actions, storage rules and messages in step.
 
 Keep SQL/data mapping separate from DOM rendering so it remains testable with an in-memory SQLite fixture.
 
@@ -53,6 +54,8 @@ Run before handoff:
 npm run check
 npm run build
 ```
+
+For phone-app changes, also run the Android web tests and `node android/smoke.mjs`; for the iPhone page, `node ios/web-build.mjs` and `EH_PLATFORM=ios node android/smoke.mjs`. Swift compiles only on macOS, in the iOS workflow.
 
 Never commit `EH.db`, SQLite journal files, `data.json`, or another user's private session data.
 

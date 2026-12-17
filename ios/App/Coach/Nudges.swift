@@ -283,26 +283,32 @@ enum Nudges {
 
     // MARK: Permission
 
+    /// What a completion handler hands back to a caller waiting on a semaphore.
+    private final class Answer<Value>: @unchecked Sendable {
+        var value: Value
+        init(_ value: Value) { self.value = value }
+    }
+
     private static func settings() -> UNNotificationSettings? {
         let done = DispatchSemaphore(value: 0)
-        var result: UNNotificationSettings?
+        let answer = Answer<UNNotificationSettings?>(nil)
         UNUserNotificationCenter.current().getNotificationSettings { settings in
-            result = settings
+            answer.value = settings
             done.signal()
         }
         _ = done.wait(timeout: .now() + 3)
-        return result
+        return answer.value
     }
 
     private static func pendingIdentifiers() -> [String] {
         let done = DispatchSemaphore(value: 0)
-        var ids = stored.map(\.id)
+        let answer = Answer<[String]>([])
         UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
-            ids += requests.map(\.identifier).filter { $0.hasPrefix("plan.") }
+            answer.value = requests.map { $0.identifier }.filter { $0.hasPrefix("plan.") }
             done.signal()
         }
         _ = done.wait(timeout: .now() + 3)
-        return ids
+        return stored.map { $0.id } + answer.value
     }
 
     static func authorized() -> Bool {

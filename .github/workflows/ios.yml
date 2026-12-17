@@ -56,6 +56,16 @@ jobs:
           cd ios && xcodegen generate
           xcodebuild -version
 
+      - name: Archive an unsigned iPhone build (.ipa)
+        run: bash ios/tools/package-ipa.sh
+
+      - name: Upload the iPhone app
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: ExaminedHuman-iphone-unsigned-ipa
+          path: ios/build/release/*.ipa
+          if-no-files-found: error
+
       - name: Test on an iPhone simulator
         env:
           TEST_RUNNER_EH_TEST_DATABASE: ${{ github.workspace }}/ios/build/demo/EH.db
@@ -79,16 +89,6 @@ jobs:
             xcrun xcresulttool export attachments --path ios/build/Tests.xcresult --output-path ios/build/screenshots/attachments || true
           fi
           ls -R ios/build/screenshots | head -50
-
-      - name: Archive an unsigned iPhone build (.ipa)
-        run: bash ios/tools/package-ipa.sh
-
-      - name: Upload the iPhone app
-        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
-        with:
-          name: ExaminedHuman-iphone-unsigned-ipa
-          path: ios/build/release/*.ipa
-          if-no-files-found: error
 
       - name: Upload screenshots and test log
         if: always()

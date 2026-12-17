@@ -59,8 +59,8 @@ final class CoachContentTests: XCTestCase {
     }
 
     func testCommitmentsAreFreshOnlyOnTheirDay() throws {
-        let snapshot: [String: Any] = ["version": 1, "today": "2026-12-17", "validated": [],
-                                       "commitments": [["id": 7, "name": "Run", "unit": "day", "streak": 4, "status": "due", "progress": 0.5]]]
+        let run: [String: Any] = ["id": 7, "name": "Run", "unit": "day", "streak": 4, "status": "due", "progress": 0.5]
+        let snapshot: [String: Any] = ["version": 1, "today": "2026-12-17", "validated": [String](), "commitments": [run]]
         let today = try XCTUnwrap(Day("2026-12-17"))
         XCTAssertEqual(CoachContent.commitments(snapshot, today: today).first?.status, "due")
         XCTAssertEqual(CoachContent.commitments(snapshot, today: today.adding(1)).first?.status, "unknown")
@@ -83,11 +83,11 @@ final class NudgePlanTests: XCTestCase {
                         change: (inout [String: Any]) -> Void = { _ in }) -> Nudges.Inputs {
         var settings: [String: Any] = [
             "enabled": true, "voice": "marcus", "maxPerDay": 1, "quiet": ["start": "22:00", "end": "08:00"],
-            "evening": ["on": true, "time": "20:30", "days": [0, 1, 2, 3, 4, 5, 6], "guard": ["examined"]],
-            "rescue": ["on": true, "time": "09:30"], "weekly": ["on": true, "day": 0, "time": "18:00"],
+            "evening": ["on": true, "time": "20:30", "days": [0, 1, 2, 3, 4, 5, 6], "guard": ["examined"]] as [String: Any],
+            "rescue": ["on": true, "time": "09:30"] as [String: Any], "weekly": ["on": true, "day": 0, "time": "18:00"] as [String: Any],
         ]
         change(&settings)
-        return Nudges.Inputs(settings: settings, snapshot: ["version": 1, "today": "2026-12-17", "validated": validated, "commitments": []],
+        return Nudges.Inputs(settings: settings, snapshot: ["version": 1, "today": "2026-12-17", "validated": validated, "commitments": [Any]()],
                              savedCoach: "seneca", paused: false, ignored: ignored, pendingAck: pendingAck, hideNames: false,
                              fired: { fired[$0.description] ?? 0 })
     }
@@ -140,8 +140,8 @@ final class NudgePlanTests: XCTestCase {
     }
 
     func testGuardedCommitmentNamesTheStreak() throws {
-        var input = inputs(validated: ["2026-12-17"]) { $0["evening"] = ["on": true, "time": "20:30", "days": [4], "guard": [7]] }
-        input.snapshot?["commitments"] = [["id": 7, "name": "Run", "unit": "day", "streak": 6, "status": "due", "progress": 0]]
+        var input = inputs(validated: ["2026-12-17"]) { $0["evening"] = ["on": true, "time": "20:30", "days": [4], "guard": [7]] as [String: Any] }
+        input.snapshot?["commitments"] = [["id": 7, "name": "Run", "unit": "day", "streak": 6, "status": "due", "progress": 0] as [String: Any]]
         let plan = Nudges.plan(input, now: date("2026-12-17", 12), calendar: calendar)
         let evening = try XCTUnwrap(plan.first { $0.kind == "evening" })
         XCTAssertEqual(evening.title, "Marcus · 6-day streak on the line")

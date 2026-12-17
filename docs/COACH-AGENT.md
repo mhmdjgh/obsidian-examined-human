@@ -2,9 +2,10 @@
 
 Type what you did and the coach writes it down. "Worked on the acme job 11 to 3, wrote the onboarding docs" becomes a Sessions row in the day's draft. "Open engagements for this month" opens that dashboard. "How many hours did I spend on squats this year?" is answered from your records.
 
-The same agent runs in two places:
+The same agent runs in three places:
 
 - **Android 0.2.5:** in the floating coach's panel, on every screen except Practice.
+- **iPhone 0.2.5:** the same panel, from the same page (`ios/`).
 - **Obsidian:** in a Coach side panel. Run the command **Coach: log by typing**.
 
 The agent lives in `src/agent/`. It has no dependencies and no SDK. It speaks to a model provider over plain HTTPS and to the app through one small interface (`AgentHost`).
@@ -16,6 +17,7 @@ The coach is off until you add an API key. Until then nothing is sent anywhere, 
 | App | Where |
 |---|---|
 | Android | Settings → Coach |
+| iPhone | Settings → Coach |
 | Obsidian | Settings → Examined Human → Coach |
 
 Choose a provider, keep or change the model, and add a key. DeepSeek is the default because it is the cheapest. The other presets are OpenAI, Anthropic (Claude), Mistral, Groq, Cerebras, Google Gemini, OpenRouter, and any OpenAI-compatible address.
@@ -118,25 +120,26 @@ The coach assumes a small, inexpensive model and checks its work in code:
 
 What goes to the provider: your message, the date and time, the name of the screen you are on, the tool results (for example "saved" or "no engagement named X"), and, if those settings are on, your catalog names and the results of read-only queries. Nothing else from your database is sent.
 
-| | Android | Obsidian |
-|---|---|---|
-| Where the key is kept | The Android Keystore (AES-GCM, a key that cannot be exported), sealed to the provider's address | Obsidian's keychain (Obsidian 1.11.4 and later), or else this device's Obsidian storage |
-| Who sends requests | Native code. The app's pages never see the key, and stay offline (`blockNetworkLoads`, `connect-src 'self'`) | `requestUrl` |
-| Never | in the database, the vault, `data.json` or Obsidian Sync | the same |
+| | Android | iPhone | Obsidian |
+|---|---|---|---|
+| Where the key is kept | The Android Keystore (AES-GCM, a key that cannot be exported), sealed to the provider's address | The iPhone keychain, one item per provider address, this device only and readable only while it is unlocked | Obsidian's keychain (Obsidian 1.11.4 and later), or else this device's Obsidian storage |
+| Who sends requests | Native code. The app's pages never see the key, and stay offline (`blockNetworkLoads`, `connect-src 'self'`) | Native code, in an ephemeral session without cookies or caches. The pages never see the key, and stay offline (content rules, `connect-src 'self'`) | `requestUrl` |
+| Never | in the database, the vault, `data.json` or Obsidian Sync | the same | the same |
 
-In both apps a key is attached only to HTTPS requests to the exact address it was saved for, and only to the provider's chat path (`/chat/completions` or `/messages`). On Android, redirects are not followed. Android asks for the key in its own dialog. In Obsidian, the key field never shows a saved key, only its last four characters.
+In every app a key is attached only to HTTPS requests to the exact address it was saved for, and only to the provider's chat path (`/chat/completions` or `/messages`). On Android and iPhone, redirects are not followed, and the key is typed into the system's own dialog. In Obsidian, the key field never shows a saved key, only its last four characters.
 
 The Android app has the `INTERNET` permission only for the coach. Nothing goes online until a key is added.
 
-## Quick capture (Android)
+## Quick capture (Android and iPhone)
 
 - **Quick log widget:** one tap opens the coach's message box.
 - **App shortcut:** long-press the app icon, then **Log with coach**.
-- **Share:** share text from another app to **Tell the coach**. The text is placed in the message box, unsent, so you can check it first.
+- **Share:** share text from another app to **Tell the coach** (Android) or **Examined Human** (iPhone). The text is placed in the message box, unsent, so you can check it first. On iPhone it waits there until you next open the app.
+- **Siri (iPhone):** "Log with Examined Human" opens the message box.
 
 For voice, use your keyboard's dictation in the message box.
 
-## Custom dashboards (Android)
+## Custom dashboards (Android and iPhone)
 
 Dashboards → Custom dashboards takes any `eh-analysis` code: one block, or a note with several. It is drawn with the same renderer as the Obsidian plugin. The code is kept only while the app is open. Edit it at any time, ask the coach to change it, or keep it with **Save as note…**:
 
@@ -166,6 +169,7 @@ The coach can write the block itself: it reads the block format from `read_refer
 | `src/agent/settings.ts` | Shared preferences, the key address rule and key checks |
 | `android/web/agent-host.ts`, `coach-chat.ts`, `coach-settings.ts` | The Android host, chat and settings card |
 | `android/kotlin/.../CoachAgent.kt` | Keystore keys, the key dialog and HTTPS requests |
+| `ios/App/Coach/CoachAgent.swift`, `KeyStore.swift` | The iPhone's keychain keys and HTTPS requests; the key dialog is in `ios/App/Web/MainViewController.swift` |
 | `src/coach/` | The Obsidian host, transport, key store, panel and settings section |
 
 **To add a tool:** write it in `tools.ts` with a flat schema and the person's words as inputs, resolve them in code, and return either a staged row (it is saved by the loop), a card, or text for the model. Add it to `ALL_TOOLS`, and if it needs an optional host capability, to `toolsFor`. Then add a scripted test in `agent-loop.test.mjs`. That test runs the real loop against a database and validates every row it writes.

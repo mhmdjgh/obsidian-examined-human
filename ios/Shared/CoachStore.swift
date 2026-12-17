@@ -8,9 +8,9 @@ enum CoachStore {
     static let defaultNudges: [String: Any] = [
         "enabled": false, "voice": "rotate", "maxPerDay": 1,
         "quiet": ["start": "22:00", "end": "08:00"],
-        "evening": ["on": true, "time": "20:30", "days": [0, 1, 2, 3, 4, 5, 6], "guard": ["examined"]],
-        "rescue": ["on": false, "time": "09:30"],
-        "weekly": ["on": false, "day": 0, "time": "18:00"],
+        "evening": ["on": true, "time": "20:30", "days": [0, 1, 2, 3, 4, 5, 6], "guard": ["examined"]] as [String: Any],
+        "rescue": ["on": false, "time": "09:30"] as [String: Any],
+        "weekly": ["on": false, "day": 0, "time": "18:00"] as [String: Any],
     ]
 
     private static var store: UserDefaults { AppGroup.defaults }

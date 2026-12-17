@@ -75,15 +75,13 @@ enum CoachAgent {
             do {
                 done(try await run(stream, msg, event), nil)
             } catch {
-                lock.lock()
-                let stopped = cancelled.contains(stream)
-                lock.unlock()
+                let stopped = lock.withLock { cancelled.contains(stream) }
                 done(nil, stopped || error is CancellationError || (error as? URLError)?.code == .cancelled ? "Stopped." : describe(error))
             }
-            lock.lock()
-            open.removeValue(forKey: stream)
-            cancelled.remove(stream)
-            lock.unlock()
+            lock.withLock {
+                _ = open.removeValue(forKey: stream)
+                _ = cancelled.remove(stream)
+            }
         }
     }
 
@@ -123,10 +121,7 @@ enum CoachAgent {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
         }
 
-        lock.lock()
-        let early = cancelled.contains(stream)
-        lock.unlock()
-        if early { throw CancellationError() }
+        if lock.withLock({ cancelled.contains(stream) }) { throw CancellationError() }
 
         let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects.shared)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

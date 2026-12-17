@@ -17,7 +17,7 @@ Examined Human runs on desktop and mobile. Your notes and database remain in you
 
 This README is the user manual and feature reference. See [CHANGELOG.md](CHANGELOG.md) for the release history and upgrade notes.
 
-The [standalone Android preview](android/README.md) is another way to quickly log sessions, transactions, and other daily entries when you are away from your laptop. It works offline without opening Obsidian and does not provide automatic sync.
+The [standalone Android preview](android/README.md) is another way to quickly log sessions, transactions, and other daily entries when you are away from your laptop. It works offline without opening Obsidian and does not provide automatic sync. The [iPhone app](ios/README.md) does the same on iOS.
 
 ## Daily Assessment: save now, validate later
 

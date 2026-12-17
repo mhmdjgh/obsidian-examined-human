@@ -56,7 +56,7 @@ enum CoachContent {
     }
 
     static func examined(_ validated: [String], today: Day) -> Examined {
-        let days = Set(validated.compactMap(Day.init).filter { $0 <= today })
+        let days = Set(validated.compactMap { Day($0) }.filter { $0 <= today })
         func run(_ from: Day) -> Int {
             var count = 0, day = from
             while days.contains(day) { count += 1; day = day.adding(-1) }

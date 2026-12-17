@@ -42,11 +42,10 @@ final class ShareViewController: UIViewController {
 
     private func load(_ done: @escaping (String) -> Void) {
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
-        var parts: [String] = []
+        let parts = Parts()
         let group = DispatchGroup()
-        let lock = NSLock()
         for item in items {
-            if let text = item.attributedContentText?.string, !text.isEmpty { parts.append(text) }
+            if let text = item.attributedContentText?.string, !text.isEmpty { parts.add(text) }
             for provider in item.attachments ?? [] {
                 let type = provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) ? UTType.plainText
                     : provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) ? UTType.url : nil
@@ -54,20 +53,26 @@ final class ShareViewController: UIViewController {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: type.identifier) { value, _ in
                     let text = (value as? String) ?? (value as? URL)?.absoluteString ?? (value as? Data).flatMap { String(data: $0, encoding: .utf8) }
-                    if let text, !text.isEmpty {
-                        lock.lock()
-                        parts.append(text)
-                        lock.unlock()
-                    }
+                    if let text, !text.isEmpty { parts.add(text) }
                     group.leave()
                 }
             }
         }
         group.notify(queue: .main) {
             var seen = Set<String>()
-            done(parts.filter { seen.insert($0).inserted }.joined(separator: "\n"))
+            done(parts.all.filter { seen.insert($0).inserted }.joined(separator: "\n"))
         }
     }
+}
+
+/// What the item providers hand back, each on its own thread.
+private final class Parts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [String] = []
+
+    func add(_ text: String) { lock.withLock { list.append(text) } }
+
+    var all: [String] { lock.withLock { list } }
 }
 
 final class ShareModel: ObservableObject {

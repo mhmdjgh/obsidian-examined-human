@@ -187,7 +187,8 @@ struct ScaledArt: View {
             let scale = min(proxy.size.width / box.width, proxy.size.height / box.height)
             ZStack {
                 ForEach(layers.indices, id: \.self) { index in
-                    let layer = layers[index], shape = ArtShape(source: layer.path, box: box)
+                    let layer = layers[index]
+                    let shape = ArtShape(source: layer.path, box: box)
                     ZStack {
                         if let fill = layer.fill { shape.fill(fill) }
                         if let stroke = layer.stroke {

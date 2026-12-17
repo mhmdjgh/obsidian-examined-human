@@ -168,7 +168,7 @@ final class Bridge: NSObject {
             if notePath.hasPrefix(root) { path = String(notePath.dropFirst(root.count)) }
         }
         let text = try readNote()
-        return ["path": path, "length": text.count, "token": outbox.offer(text)]
+        return ["path": path, "length": text.count, "token": outbox.offer(text)] as [String: Any]
     }
 
     private func readNote() throws -> Data {
@@ -230,7 +230,7 @@ final class Bridge: NSObject {
             return DatabaseFiles.hash(try files.read(name))
         case "open":
             let file = try files.load(name)
-            return ["length": file.bytes.count, "stamp": file.stamp, "token": outbox.offer(file.bytes)]
+            return ["length": file.bytes.count, "stamp": file.stamp, "token": outbox.offer(file.bytes)] as [String: Any]
         case "remember":
             if name == DeviceSettings.name { return true }
             _ = try files.fingerprint(name)
@@ -259,7 +259,7 @@ final class Bridge: NSObject {
                 }
             }
             closeNote()
-            return ["backup": result.backup, "warning": result.warning, "stamp": result.stamp, "timings": result.timings]
+            return ["backup": result.backup, "warning": result.warning, "stamp": result.stamp, "timings": result.timings] as [String: Any]
         default:
             throw HostError("Unknown host action.")
         }
