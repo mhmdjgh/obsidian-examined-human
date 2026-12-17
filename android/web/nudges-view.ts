@@ -5,6 +5,7 @@ import { lamp, medallion } from './coach-view.ts';
 import { inQuietHours, requestNotifications, saveCoach, testNudge, type CoachState, type GuardTarget, type NudgeSettings } from './coach-host.ts';
 import type { PracticeSnapshot } from './practice.ts';
 import { button, dismiss, el, field, input, select, sheet, small, toast, warn } from './ui.ts';
+import { WORDS } from './platform.ts';
 
 function toggle(text: string, checked: boolean, detail?: string) {
   const box = input('', 'checkbox'); box.checked = checked; box.setAttribute('role', 'switch');
@@ -32,7 +33,7 @@ export function openNudges(snapshot: PracticeSnapshot, state: CoachState, done: 
   const master = toggle('Allow nudges', n.enabled, 'Off by default. You can turn everything off here at any time.');
   const permission = el('div', 'nudge-permission');
   const showPermission = (p: CoachState['status']['permission']) => permission.replaceChildren(
-    p === 'denied' ? warn('Android notifications are blocked for Examined Human. Allow them in Android Settings → Apps → Examined Human → Notifications.') : '');
+    p === 'denied' ? warn(WORDS.notificationsBlocked) : '');
   showPermission(state.status.permission);
 
   // Evening guard
@@ -72,7 +73,8 @@ export function openNudges(snapshot: PracticeSnapshot, state: CoachState, done: 
     el('div', 'nudge-group', el('strong', '', 'Guardrails'),
       el('div', 'grid', field('Daily limit', cap), field('Coach voice', voice)),
       el('div', 'grid', field('Quiet from', quietStart), field('Quiet until', quietEnd)),
-      small('Ignore three nudges in a row and they pause themselves. You will see a note here, not another notification.')));
+      small('Ignore three nudges in a row and they pause themselves. You will see a note here, not another notification.'),
+      WORDS.nudgeTiming ? small(WORDS.nudgeTiming) : ''));
   const sync = () => {
     body.classList.toggle('disabled', !master.box.checked);
     for (const [t, detail] of [[evening, 0], [rescue, 1], [weekly, 2]] as const) body.children[detail].classList.toggle('collapsed', !t.box.checked);

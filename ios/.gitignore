@@ -1,0 +1,9 @@
+build/
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.p12
+*.cer

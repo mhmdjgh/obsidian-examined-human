@@ -3,16 +3,19 @@ import type { DatabaseInspection } from '../../src/read-models/database-inspecti
 import type { Upload } from './snapshot.ts';
 import type { Task } from './worker.ts';
 import { record, timed } from './timing.ts';
+import { IOS } from './platform.ts';
 
-/** `secure` blocks screenshots; `hideNames` keeps commitment names off widgets and nudges. Both opt-in. */
+/** `secure` blocks screenshots (iOS: hides the app from screen recording); `hideNames` keeps commitment names off
+ * widgets and nudges. Both opt-in. */
 export interface Device { name: string; folder?: string; files?: string[]; lock: boolean; secure?: boolean; hideNames?: boolean }
 export interface Profile {profile:DatabaseInspection; checksum:string}
 type Reply = {id:number; value?:unknown; error?:string; result?:unknown; stream?:number; data?:string};
 type Waiter = {resolve:(value:unknown)=>void; reject:(error:Error)=>void};
 let id = 0;
 const pending = new Map<number, Waiter>();
-let port: MessagePort;
-/** Payloads Android streams for one coach request, by stream number. */
+/** Sends one message to the native app: a JSON request, or a raw "chunk:" of a save. */
+let send: ((data: string) => void) | undefined;
+/** Payloads the native app streams for one coach request, by stream number. */
 const streams = new Map<number, (payload: string) => void>();
 let streamId = 0;
 /** Registers a stream listener; returns its number and a function that removes it. */
@@ -21,18 +24,30 @@ export function openStream(listener:(payload:string)=>void):{stream:number;close
   streams.set(stream, listener);
   return { stream, close: () => { streams.delete(stream); } };
 }
+function receive(data: string) {
+  const reply = JSON.parse(data) as Reply;
+  if (reply.stream !== undefined) { streams.get(reply.stream)?.(reply.data ?? ''); return; }
+  const waiter = pending.get(reply.id);
+  if (reply.error) waiter?.reject(new Error(reply.error));
+  else waiter?.resolve(reply.value);
+  pending.delete(reply.id);
+}
+interface MessageHandler { postMessage(data: string): void }
 export const connected = new Promise<void>(resolve => {
+  // iOS: WKWebView's handler for this page's main frame; the app answers through window.ehReceive.
+  const ios = IOS ? (window as unknown as { webkit?: { messageHandlers?: { eh?: MessageHandler } } }).webkit?.messageHandlers?.eh : undefined;
+  if (ios) {
+    send = data => ios.postMessage(data);
+    Object.assign(window, { ehReceive: receive });
+    resolve();
+    return;
+  }
+  // Android: a private message port, posted once to the top-level page.
   window.addEventListener('message', event => {
-    if (port || event.data !== 'eh' || !event.ports[0] || (event.source && event.source !== window)) return;
-    port = event.ports[0];
-    port.onmessage = message => {
-      const reply = JSON.parse(message.data) as Reply;
-      if (reply.stream !== undefined) { streams.get(reply.stream)?.(reply.data ?? ''); return; }
-      const waiter = pending.get(reply.id);
-      if (reply.error) waiter?.reject(new Error(reply.error));
-      else waiter?.resolve(reply.value);
-      pending.delete(reply.id);
-    };
+    if (send || event.data !== 'eh' || !event.ports[0] || (event.source && event.source !== window)) return;
+    const port = event.ports[0];
+    port.onmessage = message => receive(message.data as string);
+    send = data => port.postMessage(data);
     resolve();
   });
 });
@@ -40,10 +55,10 @@ export function host<T>(action:string, fields:object = {}):Promise<T> {
   const request = ++id;
   return new Promise<T>((resolve,reject) => {
     pending.set(request, { resolve: value => resolve(value as T), reject });
-    port.postMessage(JSON.stringify({ id: request, action, ...fields }));
+    send!(JSON.stringify({ id: request, action, ...fields }));
   });
 }
-/** Android offers bytes once at transfer/<token> on the page's own origin; Base64 parts are the fallback. */
+/** The native app offers bytes once at transfer/<token> on the page's own origin; Base64 parts are the fallback. */
 async function download({length,token}:{length:number;token?:string}) {
   if (token) {
     try {
@@ -67,11 +82,11 @@ export interface EditResult { value?:{commitmentSqlNotes?:unknown[]}; commitment
   ambiguous?:number; overridden?:number; unchangedSections?:string[] }
 /** A synchronous edit carries its upload; a speculative one carries the adopted checksum and profile. */
 export interface EditReply { stage?:Upload; result?:EditResult; timings?:Record<string,number>; profile?:DatabaseInspection; checksum?:string }
-/** Chunks go out back to back without waiting; Android appends them in order and `save` checks the length and hash. */
+/** Chunks go out back to back without waiting; the native app appends them in order and `save` checks the length and hash. */
 export async function persist({chunks,length,...metadata}:Upload,stamp:string,keep:number) {
   const began=performance.now();
   await host('begin',{length});
-  for (const chunk of chunks) port.postMessage('chunk:'+chunk);
+  for (const chunk of chunks) send!('chunk:'+chunk);
   const saved=await host<Saved>('save',{...metadata,stamp,keep});
   record('persist.total',performance.now()-began);
   for (const [step,ms] of Object.entries(saved.timings??{})) record('host.'+step,ms);

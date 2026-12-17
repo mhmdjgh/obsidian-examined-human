@@ -3,6 +3,7 @@
 import { askForKey, coachSettings, forgetKey, keyOrigin, saveCoachSettings, savedKeys, type CoachAgent, type CoachSettings } from './agent-host.ts';
 import { PRESETS, presetFor } from '../../src/agent/providers.ts';
 import { area, button, card, confirm, el, field, fold, input, muted, row, select, small, title, toast } from './ui.ts';
+import { WORDS } from './platform.ts';
 
 const checkbox = (on: boolean) => { const node = input('', 'checkbox'); node.checked = on; return node; };
 const option = (node: HTMLInputElement, text: string, hint?: string) =>
@@ -118,7 +119,7 @@ export function coachSettingsCard(coach: CoachAgent): HTMLElement {
     option(dashboards, 'Let the coach build Custom dashboards'),
     fold('Advanced', field('Extra request fields (JSON)', extra)),
     problem,
-    small('What you type, the entries the coach reads to do it, and what you allow above are sent to the provider you choose. The key is encrypted by Android, kept on this phone and sent only to that provider’s address. The coach saves to drafts; only you validate a day.'));
+    small('What you type, the entries the coach reads to do it, and what you allow above are sent to the provider you choose. ' + WORDS.keyStorage + ' The coach saves to drafts; only you validate a day.'));
   node.id = 'eh-coach-settings';
   return node;
 }

@@ -1,0 +1,13 @@
+/* iOS only (html.is-ios, set by ios/web-build.mjs). The page runs edge to edge (viewport-fit=cover), so
+   these rules keep content clear of the notch, the Dynamic Island and the home indicator. Android pads its
+   WebView natively and never loads this file. */
+html.is-ios{-webkit-text-size-adjust:100%}
+html.is-ios #shell>header{padding-top:calc(6px + env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+/* The welcome screen has no app bar: the page steps below the status bar, which keeps a dark band so its
+   white text stays readable in the light theme too. */
+html.is-ios #shell:has(>header:empty){padding-top:env(safe-area-inset-top);background:linear-gradient(var(--chrome) env(safe-area-inset-top),var(--paper) env(safe-area-inset-top))}
+html.is-ios #shell>main{padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html.is-ios .sheet{max-height:calc(94vh - env(safe-area-inset-top));padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+html.is-ios #toast{bottom:calc(85px + env(safe-area-inset-bottom))}
+/* A long press on a control is a tap held too long, not a request to select its text. */
+html.is-ios button,html.is-ios summary,html.is-ios [role=button],html.is-ios .switch-row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

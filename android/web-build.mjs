@@ -1,39 +1,18 @@
-import { build } from 'esbuild';
-import { mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { bundleMobileWeb, root } from './web-bundle.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 const dir = resolve(root, 'android/build/assets');
 const manifest = await readFile(resolve(root,'android/AndroidManifest.xml'),'utf8');
 const version = /android:versionName="(\d+\.\d+\.\d+)"/.exec(manifest)?.[1];
 if (!version) throw Error('AndroidManifest.xml must declare a numeric version name.');
-// analysis.js holds the chart libraries for Custom dashboards; the page loads it only when one is shown.
-const entries = process.argv.includes('--worker') ? ['worker'] : ['app','worker','analysis'];
+const workerOnly = process.argv.includes('--worker');
 // Gradle packages these folders whole, so a full build starts empty: nothing stale can reach a release.
-if (entries.includes('app')) for (const out of [dir, resolve(root, 'android/build/generated-res')]) await rm(out, {recursive:true, force:true});
-await mkdir(dir, {recursive:true});
-const options = {absWorkingDir:root, bundle:true, platform:'browser', format:'iife', target:'chrome100',
-  minify:true, metafile:true, loader:{'.wasm':'binary','.sql':'text'}};
-const analytics = await build({...options, entryPoints:['src/analytics/worker.ts'], write:false});
-const shared = {name:'analytics', setup(b) {
-  b.onResolve({filter:/^eh:analytics-worker$/}, () => ({path:'worker', namespace:'analytics'}));
-  b.onLoad({filter:/.*/, namespace:'analytics'}, () => ({contents:analytics.outputFiles[0].text, loader:'text'}));
-}};
-for (const name of entries) {
-  const {metafile} = await build({...options, entryPoints:['android/web/'+name+'.ts'], outfile:resolve(dir,name+'.js'),
-    plugins:[shared], define:{__EH_APP_VERSION__:JSON.stringify(version),...(name === 'worker' ? {'window.setTimeout':'self.setTimeout','window.clearTimeout':'self.clearTimeout'} : {})}});
-  for (const file of Object.keys(metafile.inputs)) {
-    if (/obsidian|src\/mcp\/|logger\/persistence\/vault-database/.test(file)) throw Error('Host dependency in Android bundle: '+file);
-  }
-  if (name!=='worker' && Object.keys(metafile.inputs).some(path=>path.includes('logger-service.ts') || path.includes('sql-wasm'))) {
-    throw Error('Only the worker may load SQLite or the writer.');
-  }
-}
-if (entries.includes('app')) {
-  // Native widgets and notifications use the same art and lines as the WebView.
-  const art = await import('./web/coach-art.ts');
-  const { LINES } = await import('./web/coach-lines.ts');
+if (!workerOnly) await rm(resolve(root, 'android/build/generated-res'), {recursive:true, force:true});
+const built = await bundleMobileWeb({outDir:dir, platform:'android', version, target:['chrome100'], workerOnly});
+if (built) {
+  // Native widgets and notifications use the same art as the WebView.
+  const { art } = built;
   const drawables = resolve(root, 'android/build/generated-res/drawable');
   await mkdir(drawables, {recursive:true});
   const esc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
@@ -50,11 +29,4 @@ if (entries.includes('app')) {
     await writeFile(resolve(drawables, `coach_${id}_${mood}.xml`), vector('0 0 200 200', art.coachShapes(id, mood)));
   for (const state of ['lit','ember','out'])
     await writeFile(resolve(drawables, `lamp_${state}.xml`), vector(art.LAMP_VIEWBOX, art.lampShapes(state)));
-  const coaches = Object.fromEntries(Object.values(art.COACHES).map(({id,name,short,title,accent,tint,persona}) => [id,{id,name,short,title,accent,tint,persona}]));
-  await writeFile(resolve(dir,'coach-lines.json'), JSON.stringify({coaches, lines: LINES}));
-  await copyFile(resolve(root,'android/web/index.html'),resolve(dir,'index.html'));
-  const css = await Promise.all(['android/web/app.css','styles.css','android/web/obsidian-host.css','android/web/practice.css','android/web/dashboards.css','android/web/calendar.css','android/web/controls.css'].map(n=>readFile(resolve(root,n),'utf8')));
-  await writeFile(resolve(dir,'app.css'), css.join('\n'));
-  const license = await Promise.all(['LICENSE','THIRD_PARTY_NOTICES.md'].map(n=>readFile(resolve(root,n),'utf8')));
-  await writeFile(resolve(dir,'notices.txt'), license.join('\n\n'));
 }

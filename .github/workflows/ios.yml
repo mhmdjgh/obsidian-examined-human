@@ -1,0 +1,109 @@
+name: iOS
+
+on:
+  push:
+    branches:
+      - ios-app
+    paths:
+      - "ios/**"
+      - "android/web/**"
+      - "android/web-bundle.mjs"
+      - "android/tools/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    name: Build, test and pack the iPhone app
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22.18.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the shared page for iOS
+        run: node ios/web-build.mjs
+
+      - name: Build the synthetic demo database
+        run: |
+          mkdir -p ios/build/demo
+          node android/tools/demo-database.mjs ios/build/demo/EH.db
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+          xcodebuild -version
+
+      - name: Test on an iPhone simulator
+        env:
+          TEST_RUNNER_EH_TEST_DATABASE: ${{ github.workspace }}/ios/build/demo/EH.db
+          TEST_RUNNER_EH_SCREENSHOTS: ${{ github.workspace }}/ios/build/screenshots
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available --json | node ios/tools/pick-simulator.mjs)
+          xcodebuild test \
+            -project ios/ExaminedHuman.xcodeproj -scheme ExaminedHuman \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -resultBundlePath ios/build/Tests.xcresult \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            | tee ios/build/test.log | grep -E "error:|warning: .*(Swift|swift)|Test Case|Executed|TEST (SUCCEEDED|FAILED)|\*\*" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" ios/build/test.log
+
+      - name: Collect simulator screenshots
+        if: always()
+        run: |
+          mkdir -p ios/build/screenshots
+          if [ -d ios/build/Tests.xcresult ]; then
+            xcrun xcresulttool export attachments --path ios/build/Tests.xcresult --output-path ios/build/screenshots/attachments || true
+          fi
+          ls -R ios/build/screenshots | head -50
+
+      - name: Archive an unsigned iPhone build (.ipa)
+        run: bash ios/tools/package-ipa.sh
+
+      - name: Upload the iPhone app
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: ExaminedHuman-iphone-unsigned-ipa
+          path: ios/build/release/*.ipa
+          if-no-files-found: error
+
+      - name: Upload screenshots and test log
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: ios-screenshots-and-log
+          path: |
+            ios/build/screenshots
+            ios/build/test.log
+          if-no-files-found: ignore
+
+      - name: Upload the test results bundle
+        if: failure()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: ios-test-results
+          path: ios/build/Tests.xcresult
+          if-no-files-found: ignore

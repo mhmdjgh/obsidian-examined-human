@@ -23,6 +23,7 @@ import { CoachAgent, type CoachApp } from './agent-host.ts';
 import { coachSettingsCard } from './coach-settings.ts';
 import { customDashboards, customDashboardResult, setCustomDashboard } from './custom-dashboards.ts';
 import { selectEngagement } from './dashboard-engagements.ts';
+import { IOS, WORDS } from './platform.ts';
 import type { OpenRequest, Screen } from '../../src/agent/host.ts';
 
 declare const __EH_APP_VERSION__:string;
@@ -42,6 +43,8 @@ applyAppearance();
 function applyAppearance(){
   document.documentElement.dataset.theme=prefs.theme==='light'?'light':'dark';
   document.documentElement.classList.toggle('large',prefs.large);
+  // iOS draws its own dialogs (the API key prompt, pickers) in the page's theme.
+  if(IOS)void connected.then(()=>host('appearance',{theme:document.documentElement.dataset.theme})).catch(()=>{/* the system theme stays */});
 }
 const header=document.querySelector('header')!, busy=document.getElementById('busy')!;
 // Views may put their own title control and a few actions in the app bar (the calendar's month and Today).
@@ -187,11 +190,11 @@ function sourceScreen(error?:string) {
         .map(name=>link(name,name===device.name?'Reopen database':'Open database','daily',()=>load(name))),
       !device.files?.length&&muted('No .db files here yet.'),
       button('Create database',create,'primary')),
-    !device.folder&&muted('Choose the local folder containing your EH .db file, or choose an empty folder to start fresh.'),
+    !device.folder&&muted(WORDS.chooseFolder),
     pick,device.folder&&button('Forget folder',forget,'quiet'),
-    link('Screen lock',device.lock?'On · Tap to turn off':'Off · Use your phone’s screen lock','lock',toggleLock),
+    link('Screen lock',device.lock?'On · Tap to turn off':WORDS.lockOff,'lock',toggleLock),
     // Reachable without a database, so a person can always undo it.
-    device.secure&&link('Block screenshots','On · Tap to allow screenshots','camera',toggleSecure),
+    device.secure&&link(WORDS.secureName,WORDS.secureOnShort,'camera',toggleSecure),
     small(versionLabel)));
   main.scrollTop=0;
 }
@@ -201,7 +204,7 @@ async function toggleLock(){
 }
 async function toggleSecure(){
   device.secure=await host<boolean>('secure');
-  toast(device.secure?'Screenshots blocked':'Screenshots allowed');
+  toast(device.secure?WORDS.secureToastOn:WORDS.secureToastOff);
   if(session)await draw(main.scrollTop);else sourceScreen();
 }
 /** The same Nudges sheet as Practice, so every opt-in can be switched off from Settings. */
@@ -524,8 +527,8 @@ function settingsPage(){
     fold('Nutrition thresholds',...thresholds.map((node,i)=>field(['Meal kcal','Daily kcal','Minimum protein (g)'][i],node)))),
     card(title('File safety'),field('Daily backups to keep',keep),muted('Zero keeps all backups. Cleanup runs only after a successful whole-form write.')),
     card(title('Privacy and notifications'),muted('All optional and off unless you turn them on. Each takes effect right away.'),
-      link('Screen lock',device.lock?'On · Locks the app and its recent-apps preview':'Off · Tap to require your phone’s screen lock','lock',toggleLock),
-      link('Block screenshots',device.secure?'On · Screenshots and the recent-apps preview are blocked':'Off · Screenshots are allowed','camera',toggleSecure),
+      link('Screen lock',device.lock?WORDS.lockOnLong:WORDS.lockOffLong,'lock',toggleLock),
+      link(WORDS.secureName,device.secure?WORDS.secureOn:WORDS.secureOff,'camera',toggleSecure),
       link('Hide names outside the app',device.hideNames?'On · Widgets and nudges show streaks only':'Off · Widgets and nudges name your commitments','eye',toggleHideNames),
       nudgesRow()),
     button('Save preferences',()=>{

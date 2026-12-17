@@ -1,27 +1,37 @@
 // Run after web-build.mjs. Only the device file picker/IO is simulated.
+// EH_PLATFORM=ios runs the same checks on the iOS page (run ios/web-build.mjs first): WebKit's message handler
+// and window.ehReceive stand in for the Android message port.
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
 import { fileURLToPath } from 'node:url';
 import { replacementNote } from '../test-support/daily-reimport.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.EH_PLAYWRIGHT||'playwright-core');
+const IOS=process.env.EH_PLATFORM==='ios';
+const assets=IOS?'../ios/build/web/':'./build/assets/';
+// The Settings wording that differs by platform (web/platform.ts).
+const SECURE=IOS?'Hide from screen recording':'Block screenshots',SECURE_OFF_AGAIN=IOS?'Tap to stop hiding':'Tap to allow';
 const browser=await chromium.launch({executablePath:process.env.EH_CHROMIUM,headless:true});
 const errors=[],requests=[];
 const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
 page.setDefaultTimeout(5000);
-const screen=tag=>page.screenshot({path:fileURLToPath(new URL('./build/'+tag+'.png',import.meta.url))});
+const screen=tag=>page.screenshot({path:fileURLToPath(new URL('./build/'+(IOS?'ios-':'')+tag+'.png',import.meta.url))});
 page.on('pageerror',err=>errors.push(String(err)));
 page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
-const origin='https://appassets.androidplatform.net/';
+// iOS serves the page from eh-app://localhost/, which a browser cannot route; any https origin behaves the same here.
+const origin=IOS?'https://localhost/':'https://appassets.androidplatform.net/';
 await page.context().route('**/*',async route=>{
   const url=route.request().url();
   if(!url.startsWith(origin)){requests.push(url);return route.abort();}
   const name=url.slice(origin.length);
   if(!['app.js','worker.js','analysis.js','index.html','app.css','notices.txt'].includes(name))return route.abort();
-  return route.fulfill({path:fileURLToPath(new URL('./build/assets/'+name,import.meta.url))});
+  return route.fulfill({path:fileURLToPath(new URL(assets+name,import.meta.url))});
 });
-await page.addInitScript(note=>{
+await page.addInitScript(([note,ios])=>{
   const pair=new MessageChannel();
+  // Replies reach the page as WKWebView's evaluated window.ehReceive(payload) on iOS, in order.
+  const answer=message=>ios?setTimeout(()=>window.ehReceive(message)):pair.port1.postMessage(message);
+  window.__ehAppearance=[];
   const saved=JSON.parse(localStorage.getItem('eh.mock.files')??'{}');
   let selected=saved.selected??'',folder=saved.folder??'',upload='',source='';
   const files=saved.files??{},coachSaved=saved.coach??{},privacy=saved.privacy??{secure:false,hideNames:false};
@@ -46,7 +56,7 @@ await page.addInitScript(note=>{
     if(text===undefined)return new Response('',{status:404});
     return new Response(Uint8Array.from(text,c=>c.charCodeAt(0)));
   };
-  pair.port1.onmessage=({data})=>{
+  const handle=data=>{
     // Save chunks arrive as raw Base64 strings, in order, without replies.
     if(data.startsWith('chunk:')){upload+=atob(data.slice(6));return;}
     const m=JSON.parse(data);
@@ -93,18 +103,25 @@ await page.addInitScript(note=>{
         agent.requests.push({url:m.url,dialect:m.dialect,sse:m.sse,body:JSON.parse(m.body)});
         const reply=agent.replies.shift();
         if(!reply){value={status:500,body:'No scripted reply.'};break;}
-        for(const data of reply)pair.port1.postMessage(JSON.stringify({stream:m.stream,data}));
+        for(const data of reply)answer(JSON.stringify({stream:m.stream,data}));
         value={status:200};break;
       }
+      case 'appearance':window.__ehAppearance.push(m.theme);break;
       case 'note-save':
         if(window.__eh.notes.some(note=>note.fileName===m.fileName))throw Error('A file with that name already exists.');
         window.__eh.notes.push({fileName:m.fileName,text:m.text});value={name:m.fileName+'.md'};break;
       default:throw Error('Unexpected request '+m.action);
-    }}catch(error){pair.port1.postMessage(JSON.stringify({id:m.id,error:error.message}));return;}
-    pair.port1.postMessage(JSON.stringify({id:m.id,value}));
+    }}catch(error){answer(JSON.stringify({id:m.id,error:error.message}));return;}
+    answer(JSON.stringify({id:m.id,value}));
   };
+  if(ios){
+    // WKWebView delivers each postMessage to the app asynchronously.
+    window.webkit={messageHandlers:{eh:{postMessage:data=>{setTimeout(()=>handle(data));}}}};
+    return;
+  }
+  pair.port1.onmessage=({data})=>handle(data);
   window.addEventListener('load',()=>window.postMessage('eh','*',[pair.port2]));
-},replacementNote('2026-03-02'));
+},[replacementNote('2026-03-02'),IOS]);
 const click=(text,root=page)=>root.getByRole('button',{name:text,exact:true}).last().click();
 const sheet=page.locator('.sheet').last();
 const drawer=page.getByRole('dialog',{name:'Examined Human sidebar'});
@@ -496,7 +513,7 @@ try{
   await click('Cancel');
   await tab('Settings');await see('Appearance');await fit();
   // Privacy options are opt-in: both start off and switch either way immediately.
-  for(const name of ['Block screenshots','Hide names outside the app']){
+  for(const name of [SECURE,'Hide names outside the app']){
     const option=state=>page.getByRole('button',{name:new RegExp('^'+name+'.*'+state)});
     await option('Off').waitFor();await option('Off').click();await option('On').waitFor();
     await option('On').click();await option('Off').waitFor();
@@ -541,19 +558,21 @@ try{
   await tab('Settings');await click('Close database');
   await page.getByRole('button',{name:/^EH\.db.*Reopen database/i}).click();
   await home();
-  await tab('Settings');await page.getByRole('button',{name:/^Block screenshots.*Off/}).click();
-  await page.getByRole('button',{name:/^Block screenshots.*On/}).waitFor();
+  await tab('Settings');await page.getByRole('button',{name:new RegExp('^'+SECURE+'.*Off')}).click();
+  await page.getByRole('button',{name:new RegExp('^'+SECURE+'.*On')}).waitFor();
   await click('Forget folder');await click('Forget folder',sheet);
   await see('Choose a folder');
   // With no database open, a person can still allow screenshots again.
-  await page.getByRole('button',{name:/^Block screenshots.*Tap to allow/}).click();
-  await page.getByRole('button',{name:/^Block screenshots/}).waitFor({state:'detached'});
+  await page.getByRole('button',{name:new RegExp('^'+SECURE+'.*'+SECURE_OFF_AGAIN)}).click();
+  await page.getByRole('button',{name:new RegExp('^'+SECURE)}).waitFor({state:'detached'});
   await page.reload();await see('Choose a folder');
   const forgotten=await page.evaluate(()=>JSON.parse(localStorage.getItem('eh.mock.files')));
   assert.equal(forgotten.selected+forgotten.folder,'');
   assert.ok(forgotten.files['EH.db']&&forgotten.files['Second.db']);
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
-  console.log('Offline Chromium smoke passed: reopen, sidebar, the coach (local commands, key setup, a scripted save and Undo), draft, validation, Calendar, six dashboards, Custom dashboards, exercise filters, sets and mappings, Markdown preview and Forget.');
+  // iOS keeps its native dialogs and key-entry alert in the page's theme.
+  if(IOS)assert.ok((await page.evaluate(()=>window.__ehAppearance)).length>0,'the iOS page reports its theme');
+  console.log((IOS?'iOS page: ':'')+'Offline Chromium smoke passed: reopen, sidebar, the coach (local commands, key setup, a scripted save and Undo), draft, validation, Calendar, six dashboards, Custom dashboards, exercise filters, sets and mappings, Markdown preview and Forget.');
 } catch(e) {
   console.error(errors,requests,await page.locator('body').innerText());await screen('failure');throw e;
 } finally {await browser.close();}

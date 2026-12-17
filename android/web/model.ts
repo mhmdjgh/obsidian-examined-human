@@ -8,6 +8,7 @@ import type { ExerciseMuscleMappingEdit } from '../../src/logger/exercise-muscle
 import type { DraftImportChoices } from '../../src/logger/daily-draft-import.ts';
 import { readDirectDaily, readStoredDailyDrafts, readValidatedDailyDates } from '../../src/logger/daily-direct.ts';
 import { practiceSnapshot, type PracticeSnapshot } from './practice.ts';
+import { IOS } from './platform.ts';
 import { queryDashboardOverview } from '../../src/read-models/dashboard-overview.ts';
 import { querySessions } from '../../src/read-models/calendar.ts';
 import { queryDailyAssessment } from '../../src/read-models/daily.ts';
@@ -32,7 +33,8 @@ import { readAgentCatalog, readAgentDay } from '../../src/agent/database.ts';
 import type { AnalysisOutcome } from './custom-dashboards.ts';
 
 declare const __EH_APP_VERSION__:string;
-const loggerVersion='android-'+(typeof __EH_APP_VERSION__==='undefined'?'test':__EH_APP_VERSION__);
+// Recorded with each write, so a database shows which app wrote a draft.
+const loggerVersion=(IOS?'ios-':'android-')+(typeof __EH_APP_VERSION__==='undefined'?'test':__EH_APP_VERSION__);
 
 export interface Settings {
   reference: string;
