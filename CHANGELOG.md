@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add an iPhone app with everything in Android 0.2.5: Daily Assessment, Calendar, dashboards, Custom dashboards, Practice and the coaches, the typing coach, widgets, nudges, quick capture and the privacy settings. It opens your database in a folder on the iPhone or in iCloud Drive, stays offline except for the optional coach, and keeps coach API keys in the iPhone's keychain. See [ios/README.md](ios/README.md).
+- Add the Birthday setting to the phone apps (Android and iPhone) in **Settings → Day and valuation**. As in the plugin, it anchors the 100-year weekly heatmaps on the Engagement and Commitment dashboards to your birth week.
 - Add the coach: type what you did, and it is saved to the day's draft with Undo. Run **Coach: log by typing** to open it in the side panel. Uncertain names show a card to pick from, removals and new catalog items always ask first, and days are never validated for you. The coach can also open dashboards for a day or period and, if you allow it, answer questions from validated records. Set the provider and API key in **Settings → Examined Human → Coach**. The key stays on this device, in Obsidian's keychain where available.
 - Show days with nothing recorded as a faint baseline in dashboard trend charts, so they no longer look like small values.
 
