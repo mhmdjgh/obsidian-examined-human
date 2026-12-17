@@ -7,16 +7,21 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
   developmentLanguage: en
-settings:
-  base:
-    MARKETING_VERSION: "0.2.5"
-    CURRENT_PROJECT_VERSION: "1"
-    SWIFT_VERSION: "5.0"
-    # iPhone only: no iPad layout, no Mac (Catalyst or "Designed for iPhone") and no Apple Vision Pro.
+settingGroups:
+  # iPhone only: no iPad layout, no Mac (Catalyst or "Designed for iPhone") and no Apple Vision Pro.
+  # Every target includes this group: XcodeGen's iOS target preset sets TARGETED_DEVICE_FAMILY to "1,2",
+  # and a target's own settings win over the project's. ios/tools/package-ipa.sh checks the result.
+  iphoneOnly:
     TARGETED_DEVICE_FAMILY: "1"
     SUPPORTS_MACCATALYST: NO
     SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
     SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+settings:
+  groups: [iphoneOnly]
+  base:
+    MARKETING_VERSION: "0.2.5"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
@@ -39,6 +44,7 @@ targets:
         type: folder
         buildPhase: resources
     settings:
+      groups: [iphoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.examinedhuman.app
         PRODUCT_NAME: ExaminedHuman
@@ -60,6 +66,7 @@ targets:
         type: folder
         buildPhase: resources
     settings:
+      groups: [iphoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.examinedhuman.app.widgets
         PRODUCT_NAME: Widgets
@@ -77,6 +84,7 @@ targets:
       - path: Shared/CoachStore.swift
       - path: Shared/Day.swift
     settings:
+      groups: [iphoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.examinedhuman.app.share
         PRODUCT_NAME: Share
@@ -90,6 +98,7 @@ targets:
     sources:
       - path: Tests
     settings:
+      groups: [iphoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.examinedhuman.app.tests
         GENERATE_INFOPLIST_FILE: YES
@@ -103,6 +112,7 @@ targets:
     sources:
       - path: UITests
     settings:
+      groups: [iphoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.examinedhuman.app.uitests
         GENERATE_INFOPLIST_FILE: YES

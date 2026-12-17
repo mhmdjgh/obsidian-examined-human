@@ -17,8 +17,11 @@ codesign --force --sign - --entitlements ios/Widgets/Widgets.entitlements "$APP/
 codesign --force --sign - --entitlements ios/Share/Share.entitlements "$APP/PlugIns/Share.appex"
 codesign --force --sign - --entitlements ios/App/App.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
-# iPhone only, as built: no iPad (device family 2) and no Mac.
-/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$APP/Info.plist"
+# iPhone only, as built: device family 1 alone (no iPad, family 2) in the app and both extensions.
+for PLIST in "$APP/Info.plist" "$APP/PlugIns/Widgets.appex/Info.plist" "$APP/PlugIns/Share.appex/Info.plist"; do
+  FAMILY=$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$PLIST" | tr -d '[:space:]')
+  if [ "$FAMILY" != "Array{1}" ]; then echo "Not iPhone-only: $PLIST has UIDeviceFamily $FAMILY" >&2; exit 1; fi
+done
 mkdir -p "$OUT/ipa/Payload"
 cp -R "$APP" "$OUT/ipa/Payload/"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
