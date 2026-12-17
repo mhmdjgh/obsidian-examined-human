@@ -529,8 +529,16 @@ try{
   assert.equal(await page.getByText('Preferences saved',{exact:true}).count(),0);
   await page.getByLabel('Theme',{exact:true}).selectOption('light');
   await yaml.fill(defaults.replace('This day so far','Today, my way'));
+  // Birthday, as in the plugin: optional, never in the future, kept with the other preferences.
+  const birthday=page.getByLabel('Birthday (optional)');
+  await birthday.fill('2999-01-01');await click('Save preferences');await see('Enter a valid birthday in YYYY-MM-DD format.');
+  const problem=page.getByRole('dialog',{name:'Couldn’t complete that'});
+  await problem.getByRole('button',{name:'Close',exact:true}).last().click();await problem.waitFor({state:'detached'});
+  assert.equal(await page.getByText('Preferences saved',{exact:true}).count(),0);
+  await birthday.fill('1990-05-04');
   await click('Validate / Preview');await see('Valid configuration.');await click('Save preferences');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('eh.display.1')).birthday),'1990-05-04');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--text-accent').trim()),'#a91f33');
   await openSidebar();await drawer.getByText('Today, my way',{exact:true}).waitFor();
   await click('Close sidebar',drawer);await drawer.waitFor({state:'hidden'});

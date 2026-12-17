@@ -14,6 +14,7 @@ Everything in the [Android app's 0.2.5 notes](../android/README.md):
 - **Widgets.** **Coach** (small, medium and large), **Streak board** (medium and large) and **Quick log** (small and medium on the Home Screen, round or rectangular on the Lock Screen). They refresh at midnight and whenever the app saves.
 - **Quick capture.** Tap **Quick log**, touch and hold the app icon and choose **Log with coach**, say "Log with Examined Human" to Siri, or share text from another app to **Examined Human**. Shared text waits in the coach's message box until you send it.
 - **Nudges**, off until you switch them on in **Practice → Nudges**, with the Android app's rules: the evening guard speaks only when a streak you chose is at risk, at most one nudge a day (two if you allow it), none in quiet hours, and three unanswered nudges pause them until you resume. **Not now** on a nudge answers it without opening the app.
+- **Settings** as on Android, including **Birthday (optional)** for the 100-year weekly heatmaps.
 - **Privacy**, all off by default in **Settings → Privacy and notifications**: **App lock** (Face ID or your passcode), **Hide from screen recording** (covers the app while the screen is recorded or mirrored, and in the app switcher) and hiding commitment names in widgets and nudges.
 
 ### Differences from Android

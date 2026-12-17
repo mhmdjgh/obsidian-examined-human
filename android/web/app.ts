@@ -1,5 +1,5 @@
 import { connected, host, persist, Session, type Device, type EditResult, type Saved } from './bridge.ts';
-import { addIsoDays } from '../../src/domain/date.ts';
+import { addIsoDays, isIsoDate } from '../../src/domain/date.ts';
 import { resolveDateRange } from '../../src/analytics/spec.ts';
 import { DASHBOARD_PRESETS } from '../../src/dashboards/dashboard-range.ts';
 import type { Context, Edit, Settings } from './model.ts';
@@ -37,8 +37,11 @@ const descriptions=['Sessions, milestones and money','History and checkoffs','Re
 type Theme = 'dark' | 'light';
 interface Prefs extends Settings { keep:number; large:boolean; cards:string[]; sidebarConfiguration:string; theme:Theme }
 const defaults:Prefs={reference:'USD',boundary:21,firstDay:1,mealCalorieLimitKcal:0,dailyCalorieLimitKcal:0,minimumProteinG:0,
-  keep:0,large:false,theme:'dark',sidebarConfiguration:'',cards:['week','drafts','totals'],forecasts:true,earliest:7,latest:22};
+  keep:0,large:false,theme:'dark',sidebarConfiguration:'',cards:['week','drafts','totals'],forecasts:true,earliest:7,latest:22,birthday:''};
 const prefs:Prefs={...defaults,...JSON.parse(localStorage.getItem('eh.display.1')??'{}')};
+prefs.birthday=validBirthday(prefs.birthday);
+/** As the plugin keeps it: an ISO date no later than today, or blank. */
+function validBirthday(value:unknown):string {return typeof value==='string'&&isIsoDate(value)&&value<=today()?value:'';}
 applyAppearance();
 function applyAppearance(){
   document.documentElement.dataset.theme=prefs.theme==='light'?'light':'dark';
@@ -493,6 +496,7 @@ function settingsPage(){
   const large=input('','checkbox');large.checked=prefs.large;
   const forecasts=input('','checkbox');forecasts.checked=!!prefs.forecasts;
   const earliest=input(String(prefs.earliest),'number'),latest=input(String(prefs.latest),'number');
+  const birthday=input(prefs.birthday??'','date');birthday.max=today();
   const numeric=['mealCalorieLimitKcal','dailyCalorieLimitKcal','minimumProteinG'] as const;
   const thresholds=numeric.map(key=>input(String(prefs[key]),'number'));
   const list=box(),order=[...prefs.cards];
@@ -522,6 +526,8 @@ function settingsPage(){
     card(title('Programmable sidebar'),muted('Use the same YAML as Obsidian. Preview it, then save preferences to apply.'),field('Sidebar YAML',yaml),
       row(button('Validate / Preview',preview),button('Reset to default',()=>{yaml.value=DEFAULT_SIDEBAR_CONFIGURATION;preview();})),details),
     card(title('Day and valuation'),grid(field('Week begins',first),field('Sleep cutoff hour',boundary)),
+    field('Birthday (optional)',birthday),
+    muted('Anchors the 100-year weekly heatmaps to your birth week. Leave blank for a rolling 5,200-week view.'),
     field('Reference currency',reference),el('label','check',forecasts,'Show Calendar projections'),
     grid(field('Earliest hour',earliest),field('Latest hour',latest)),
     fold('Nutrition thresholds',...thresholds.map((node,i)=>field(['Meal kcal','Daily kcal','Minimum protein (g)'][i],node)))),
@@ -536,8 +542,10 @@ function settingsPage(){
       if(!reference.value.trim()||nums.some(n=>!Number.isFinite(n)||n<0)||nums[0]>23||!Number.isInteger(nums[0])||!Number.isSafeInteger(nums[1])||nums[1]>2147483647)throw new Error('Check the reference unit, hour (0–23) and backup count.');
       const a=earliest.valueAsNumber,b=latest.valueAsNumber;
       if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b>24||a>=b)throw new Error('Choose a projection window between 0 and 24 hours.');
+      const born=birthday.value.trim();
+      if(born&&(!isIsoDate(born)||born>today()))throw new Error('Enter a valid birthday in YYYY-MM-DD format.');
       try {parseYaml();}catch {preview();details.scrollIntoView({block:'nearest'});return;}
-      Object.assign(prefs,{sidebarConfiguration:yaml.value===DEFAULT_SIDEBAR_CONFIGURATION?'':yaml.value,forecasts:forecasts.checked,earliest:a,latest:b,reference:reference.value.trim().toUpperCase(),firstDay:Number(first.value),boundary:nums[0],
+      Object.assign(prefs,{birthday:born,sidebarConfiguration:yaml.value===DEFAULT_SIDEBAR_CONFIGURATION?'':yaml.value,forecasts:forecasts.checked,earliest:a,latest:b,reference:reference.value.trim().toUpperCase(),firstDay:Number(first.value),boundary:nums[0],
         keep:nums[1],theme:theme.value==='light'?'light':'dark',large:large.checked,cards:order});
       numeric.forEach((key,i)=>prefs[key]=nums[i+2]);
       localStorage.setItem('eh.display.1',JSON.stringify(prefs));applyAppearance();

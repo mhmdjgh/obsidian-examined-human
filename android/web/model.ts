@@ -46,6 +46,8 @@ export interface Settings {
   mealCalorieLimitKcal: number;
   dailyCalorieLimitKcal: number;
   minimumProteinG: number;
+  /** The plugin's Birthday setting: anchors the 100-year weekly heatmaps. Blank for a rolling view. */
+  birthday?: string;
 }
 export interface Source {path: string; bytes: Uint8Array}
 export type ImportMode = 'draft' | 'whole' | 'medical';

@@ -10,6 +10,7 @@ This preview opens and edits a local Examined Human SQLite database. It has no a
 - **Open screens and ask questions.** "Open engagements for this month" or "show finance for last month" opens the screen. "How many hours did I work this week?" is answered from your records if you allow it. Opening screens and "undo" work even without a key.
 - **Set it up in Settings → Coach.** Choose a provider (DeepSeek by default; OpenAI, Claude, Mistral, Groq, Cerebras, Gemini, OpenRouter or any compatible service), then add your API key in Android's own dialog. The key is encrypted with the Android Keystore and sent only to that provider's address. The coach is off until you add one.
 - **Quick capture.** Add the **Quick log** widget, long-press the app icon and choose **Log with coach**, or share text from another app to **Tell the coach**. Shared text waits in the message box until you send it. For voice, use your keyboard's dictation.
+- **Birthday** (optional, in **Settings → Day and valuation**) anchors the 100-year weekly heatmaps on the Engagement and Commitment dashboards to your birth week, as the plugin's setting does. Leave it blank for a rolling 5,200-week view.
 - **Custom dashboards** (Dashboards → Custom dashboards). Paste any `eh-analysis` code from the Obsidian plugin and see it as charts and tables, or ask the coach to make one. It stays while the app is open; **Save as note…** keeps it as Markdown next to your database or anywhere you choose.
 
 ## What’s new in v0.2.0
