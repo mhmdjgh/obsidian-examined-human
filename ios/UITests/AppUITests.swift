@@ -25,17 +25,37 @@ final class AppUITests: XCTestCase {
         }
     }
 
-    private func button(_ label: String) -> XCUIElement {
-        app.webViews.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    /// A page element by its accessible name, whatever its type: WebKit lists most buttons as buttons, but the
+    /// sidebar toggle (aria-haspopup="dialog") as a pop-up, which XCTest reports as "Other".
+    private func control(_ predicate: NSPredicate) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(predicate).firstMatch
     }
 
-    /// Taps a page button by its accessible name, if it shows up in time.
+    private func control(_ label: String) -> XCUIElement {
+        control(NSPredicate(format: "label == %@", label))
+    }
+
+    /// Taps a page control once it shows up, preferring a button over text with the same name.
+    @discardableResult
+    private func tap(_ predicate: NSPredicate, timeout: TimeInterval = 10) -> Bool {
+        let element = control(predicate)
+        guard element.waitForExistence(timeout: timeout) else { return false }
+        let button = app.webViews.buttons.matching(predicate).firstMatch
+        (button.exists ? button : element).tap()
+        return true
+    }
+
     @discardableResult
     private func tap(_ label: String, timeout: TimeInterval = 10) -> Bool {
-        let element = button(label)
-        guard element.waitForExistence(timeout: timeout) else { return false }
-        element.tap()
-        return true
+        tap(NSPredicate(format: "label == %@", label), timeout: timeout)
+    }
+
+    /// Opens the sidebar and taps one of its entries.
+    @discardableResult
+    private func openFromSidebar(_ label: String) -> Bool {
+        guard tap("Open EH sidebar", timeout: 5) else { return false }
+        sleep(1)
+        return tap(label, timeout: 5)
     }
 
     func testDemoDatabaseOpensAndMainScreensRender() throws {
@@ -43,7 +63,8 @@ final class AppUITests: XCTestCase {
             throw XCTSkip("Set TEST_RUNNER_EH_TEST_DATABASE to a demo database (see ios/README.md).")
         }
         app.launch()
-        XCTAssertTrue(button("Open EH sidebar").waitForExistence(timeout: 90), "the page did not open the demo database")
+        XCTAssertTrue(control("Open EH sidebar").waitForExistence(timeout: 90), "the page did not open the demo database")
+        XCTAssertTrue(control("Validate Day").waitForExistence(timeout: 30), "Daily Assessment did not draw")
         sleep(2)
         shot("daily")
 
@@ -55,9 +76,31 @@ final class AppUITests: XCTestCase {
                 shot("practice")
             }
         }
-        if tap("Open EH sidebar", timeout: 5), tap("Settings", timeout: 5) {
+        if openFromSidebar("Settings") {
             sleep(1)
             shot("settings")
+            // Day and valuation, with the Birthday field, is further down the page.
+            let birthday = control("Birthday (optional)")
+            var swipes = 0
+            while swipes < 6, !(birthday.exists && birthday.isHittable) {
+                app.webViews.firstMatch.swipeUp(velocity: .slow)
+                swipes += 1
+            }
+            sleep(1)
+            shot("settings-birthday")
+        }
+        if openFromSidebar("All dashboards") {
+            sleep(1)
+            shot("dashboards")
+            if tap(NSPredicate(format: "label BEGINSWITH %@", "Engagements"), timeout: 5) {
+                sleep(3)
+                shot("engagements")
+            }
+        }
+        // The coach's button is on every screen but Practice.
+        if tap(NSPredicate(format: "label BEGINSWITH %@", "A thought from"), timeout: 5) {
+            sleep(2)
+            shot("coach")
         }
         XCTAssertEqual(app.state, .runningForeground)
     }
@@ -65,7 +108,7 @@ final class AppUITests: XCTestCase {
     func testStartsOnTheWelcomeScreenWithoutAFolder() throws {
         app.launchEnvironment["EH_TEST_DATABASE"] = nil
         app.launch()
-        XCTAssertTrue(button("Choose a folder").waitForExistence(timeout: 60), "the welcome screen did not appear")
+        XCTAssertTrue(control("Choose a folder").waitForExistence(timeout: 60), "the welcome screen did not appear")
         shot("welcome")
     }
 }
